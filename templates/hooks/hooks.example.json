@@ -1,0 +1,24 @@
+{
+  "SessionStart": [
+    {
+      "name": "code-review-graph-status",
+      "command": "code-review-graph status",
+      "timeout_ms": 10000,
+      "continue_on_error": true
+    }
+  ],
+  "PostToolUse": [
+    {
+      "name": "code-review-graph-update",
+      "command": "code-review-graph build --incremental",
+      "timeout_ms": 30000,
+      "continue_on_error": true
+    }
+  ],
+  "SubagentStart": [
+    {
+      "name": "code-review-graph-reminder",
+      "message": "Before broad code reads, use code-review-graph when available to narrow impact radius and affected files."
+    }
+  ]
+}
