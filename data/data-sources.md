@@ -21,24 +21,38 @@
 - **카카오맵 JS SDK 키** — developers.kakao.com (도메인 등록 필요). UTMK(EPSG:5179) 좌표 변환은 proj4js.
 
 ### 복지·혜택 (정적 비중 높음 — 받아서 박제)
-| 데이터 | 출처 | 형태 |
-|---|---|---|
-| 대한민국 공공서비스(혜택) 정보 (보조금24) | data.go.kr/data/15113968 | API + 다운로드 |
-| 중앙부처 복지서비스 목록 (복지로) | data.go.kr | 다운로드 |
-| 청년정책 (온통청년) | data.go.kr | API/다운로드 |
+CSV/파일 다운로드 (fileData.do):
+| 데이터 | 다운로드 페이지 |
+|---|---|
+| 한국사회보장정보원_복지서비스정보 (복지로, 핵심) | https://www.data.go.kr/data/15083323/fileData.do |
+| 한국사회보장정보원_민간복지서비스정보 | https://www.data.go.kr/data/15116392/fileData.do |
+
+API 키 신청 (openapi.do):
+| 데이터 | 페이지 |
+|---|---|
+| 보조금24 대한민국 공공서비스(혜택) 정보 | https://www.data.go.kr/data/15113968/openapi.do |
+| 한국사회보장정보원_중앙부처복지서비스 | https://www.data.go.kr/data/15090532/openapi.do |
 
 ### 생활·안전 (실시간 API 비중 높음)
-정적 (전국표준데이터 — CSV 다운로드):
-| 데이터 | 출처 |
+정적 — CSV/파일 바로 다운로드 (standard.do/fileData.do, 다운로드 버튼 있음):
+| 데이터 | 다운로드 페이지 |
 |---|---|
-| 전국무더위쉼터표준데이터 | data.go.kr/data/15013199 |
-| 전국한파쉼터 | data.go.kr |
-| 전국어린이보호구역표준데이터 | data.go.kr/data/15012891 |
-| 전국CCTV표준데이터 | data.go.kr/data/15013094 |
-| 생활안전지도 치안안전시설(경찰/지구대) | data.go.kr/data/15101889 |
-| 대피소/지진옥외대피소/비상급수시설 | safekorea.go.kr |
-| 안전비상벨 위치 | data.go.kr |
-| 산사태위험지구/우려지역 | data.go.kr/data/15139763 |
+| 전국무더위쉼터표준데이터 (한파쉼터 통합) | https://www.data.go.kr/data/15013199/standard.do |
+| 전국어린이보호구역표준데이터 | https://www.data.go.kr/data/15012891/standard.do |
+| 전국CCTV표준데이터 | https://www.data.go.kr/data/15013094/standard.do |
+| 전국지진옥외대피장소표준데이터 | https://www.data.go.kr/data/15072620/standard.do |
+| 전국민방위대피시설표준데이터 | https://www.data.go.kr/data/15021098/standard.do |
+| 전국도시공원정보표준데이터 | https://www.data.go.kr/data/15012890/standard.do |
+| 전국공공시설개방정보표준데이터 | https://www.data.go.kr/data/15013117/standard.do |
+| 행정안전부_안전비상벨위치정보 | https://www.data.go.kr/data/15075539/fileData.do |
+| 행정안전부_CCTV정보 | https://www.data.go.kr/data/15075538/fileData.do |
+
+정적/API — 키 신청 필요 (openapi.do, 다운로드 버튼 없음):
+| 데이터 | 페이지 |
+|---|---|
+| 생활안전지도 치안안전시설(경찰/지구대) | https://www.data.go.kr/data/15101889/openapi.do |
+| 행정안전부_민방위대피시설 | https://www.data.go.kr/data/15115459/openapi.do |
+| 산사태위험지구/우려지역 | https://www.data.go.kr/data/15139763/openapi.do |
 
 실시간 API (키 발급 + 호출코드 미리 작성):
 | API | 출처 | 내용 |
