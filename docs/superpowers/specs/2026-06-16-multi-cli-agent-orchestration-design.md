@@ -12,8 +12,9 @@ LLM **CLIs** (e.g. Claude Code, Codex) rather than a single in-process model.
 
 A user gives one instruction (e.g. "add user authentication"). A declarative
 workflow then runs the agents through plan, mutual critique, implementation,
-review, and verification stages until a completion gate passes, and returns the
-result plus a transcript of how it got there.
+review, and verification stages until the per-stage gates and a final
+**acceptance gate** pass, and returns the result plus a transcript of how it got
+there.
 
 This extends the existing Codex-only bootstrap (workflow + agent roster +
 policies) with a multi-vendor execution layer and a mutual-critique (debate)
@@ -72,10 +73,12 @@ credentials as an API.
 3. Each stage has an explicit **gate** that determines pass/fail (e.g. a shell
    command like a test run, a reviewer verdict, or a convergence check).
 4. On gate failure, the orchestrator retries the stage up to a configured max,
-   then escalates to the user instead of looping forever.
+   then escalates to the user instead of looping forever. An escalation carries
+   the failing stage, the gate that failed, the reason/verdict, and a pointer to
+   the `_runs/<task-id>/` transcript, so the user can act without chat context.
 5. The debate module runs proposer↔critic for up to N rounds, terminating on
-   (a) max rounds, (b) detected convergence, or (c) a referee verdict, then emits
-   a synthesized result.
+   (a) max rounds, (b) referee-declared convergence (see req 13), or (c) a referee
+   verdict to stop, then emits a synthesized result.
 6. All stage inputs/outputs are written to `_runs/<task-id>/` so any stage and the
    user can read the full history without chat context.
 7. Write-capable stages operate inside an isolated git worktree; parallel write
@@ -140,6 +143,9 @@ credentials as an API.
   until CLIs are available.
 - Process isolation means no shared memory between agents; disk is the only
   shared surface. Result files must be written atomically (temp + rename).
+- A run's `task-id` is `YYYY-MM-DD-HHMMSS-<slug>` (or equivalent unique id) so
+  concurrent runs get distinct `_runs/<task-id>/` directories and worktrees and do
+  not collide.
 - Subscription rate limits apply when CLIs run under subscription auth; concurrent
   invocations need a bounded queue.
 
@@ -153,16 +159,17 @@ runner loads workflow.yaml + roles.yaml, creates _runs/<task-id>/
       │
       ▼
 for each stage in workflow:
-   render role prompt + shared transcript
+   render role prompt + bounded transcript
    invoke assigned CLI (headless)  ──► capture normalized result
    append to transcript
    evaluate gate
       pass → next stage
-      fail → retry (≤ max) → still fail → escalate to user
+      fail → retry (≤ max) → still fail → escalate to user (stage+reason+transcript)
       │
       ▼
-on final stage pass:
-   summarize result + link transcript
+acceptance gate (result vs. original instruction):
+      pass → merge worktree back onto task branch, summarize + link transcript
+      fail → escalate; worktree left for inspection, task branch untouched
       │
       ▼
 user receives: completed change + per-stage transcript + status file
@@ -273,4 +280,3 @@ roles.yaml ────┤→ runner ──► adapters ──► claude -p / co
   headless-subprocess adapter.
 - Exact headless flags and JSON output options per CLI, pending installed
   versions — including whether each CLI applies edits or only emits a patch (G1).
-```
