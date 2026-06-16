@@ -1,6 +1,6 @@
 # Multi-CLI Agent Orchestration — Design Spec
 
-**Status:** draft (pre-review)
+**Status:** draft (grill findings G1–G10 folded in)
 **Slug:** `2026-06-16-multi-cli-agent-orchestration`
 **Owner:** project bootstrap
 
@@ -57,6 +57,9 @@ credentials as an API.
   integrations (out of scope vs. a framework like Hermes).
 - No hosted server or web UI in v1. Entry point is a local command.
 - No autonomous scheduling / cron in v1.
+- **No crash recovery / resume in v1 (G10).** A run that dies mid-workflow is
+  re-run from the start. `status.json` records state for inspection, not resume.
+  Resume is a candidate for a later version.
 
 ## Requirements
 
@@ -79,6 +82,29 @@ credentials as an API.
    stages must have disjoint ownership.
 8. The framework integrates with existing roles in `.codex/agents/` and policies
    in `docs/policies/` rather than duplicating them.
+9. **Top-level acceptance gate (G3).** Beyond per-stage gates, the workflow ends
+   with an acceptance stage that checks the produced result against the user's
+   original instruction (and the spec, if one was produced). All-stages-pass is
+   not sufficient to claim the instruction is complete.
+10. **Structured verdicts for LLM gates (G4).** Any stage whose gate depends on an
+    LLM judgment (reviewer, referee, acceptance) must require the agent to emit a
+    structured verdict (e.g. JSON `{ "pass": bool, "blocking": [...], "reason": ... }`).
+    The runner parses that, not free text. A parse failure counts as gate failure
+    and triggers retry/escalation; it never silently passes.
+11. **Worktree lifecycle (G2).** The runner defines worktree create → stage sharing
+    → merge-back → cleanup. Read stages (review, verify) see the write stage's
+    changes via the shared worktree. The final result is integrated back onto the
+    task branch only after the acceptance gate passes; a failed run leaves the
+    worktree for inspection and does not pollute the task branch.
+12. **Transcript control (G6).** The shared transcript is bounded. The runner
+    summarizes or rolls older turns and passes only relevant context to each call,
+    so token cost and context-window use do not grow unboundedly across stages and
+    debate rounds.
+13. **Convergence is referee-declared (G9).** Debate convergence is decided only by
+    a structured referee verdict, not by keyword matching on agent text.
+14. **Verification is non-vacuous (G8).** A test/verify gate must confirm that tests
+    exist and exercise the new behavior, not merely that an empty or unrelated
+    suite passes. Pair with the `test_gap_finder` role when coverage is in doubt.
 
 ### Non-Functional
 
@@ -89,12 +115,26 @@ credentials as an API.
   total calls.
 - Auth-safe: only official CLIs in headless mode; no token extraction.
 - Observable: every run leaves an auditable transcript and status file.
+- **Untrusted agent output (G7).** One agent's output becomes another agent's
+  input, so all agent output is treated as untrusted data, not instructions.
+  Write-capable stages run with an enforced `write_scope` and never execute
+  arbitrary shell from transcript content; gate commands come only from
+  `workflow.yaml`, never from agent text. Worktree isolation bounds blast radius.
+- **Single source of truth for roles (G5).** `roles.yaml` is the multi-CLI
+  superset and is authoritative for role → CLI/model/prompt mapping. Where a role
+  already exists in `.codex/agents/`, `roles.yaml` references it instead of
+  redefining its behavior, so there is no duplicated definition.
 
 ## Constraints
 
 - Target CLIs must support a non-interactive / one-shot mode (e.g. `claude -p`,
   `codex exec`) and ideally a structured/JSON output mode. Exact flags are
   verified at implementation time against installed versions.
+- **Load-bearing assumption to verify first (G1):** that a CLI in headless mode
+  actually *applies file edits to disk* in the worktree, rather than only printing
+  a diff or suggestion. If a CLI only emits a patch, the adapter must apply it. The
+  whole "implement" stage depends on this; it is the first thing checked once CLIs
+  are installed.
 - CLIs are **not currently installed** in this environment, so v1 is built and
   unit-testable with the adapter layer mocked; live end-to-end demo is deferred
   until CLIs are available.
@@ -197,17 +237,40 @@ roles.yaml ────┤→ runner ──► adapters ──► claude -p / co
    rather than duplicating orchestration rules; deviations are documented.
 7. No code path extracts or proxies subscription tokens; all CLI calls go through
    the official CLI in headless mode.
+8. The workflow includes a top-level **acceptance gate** that can fail even when
+   every prior stage passed; a unit test shows an all-stages-pass run still failing
+   acceptance against the original instruction (G3).
+9. LLM-judgment gates parse a **structured verdict**; a unit test shows a malformed
+   verdict is treated as gate failure (retry/escalation), never a silent pass (G4).
+10. The worktree **lifecycle** is exercised in a test: a write stage's changes are
+    visible to a later read stage, merged back only after acceptance passes, and a
+    failed run leaves the task branch untouched (G2).
+11. Agent output is handled as untrusted: a test shows gate/shell commands come only
+    from `workflow.yaml` and that transcript content cannot trigger arbitrary
+    execution; write stages respect `write_scope` (G7).
+12. The headless **write assumption (G1)** is captured as an explicit first-check
+    item in the plan, with the adapter applying a patch if a CLI only emits one.
+
+## Resolved Decisions (from grill)
+
+- **G5 roles source of truth:** `roles.yaml` is the authoritative multi-CLI
+  superset; it references `.codex/agents/` roles instead of redefining them.
+- **G9 convergence:** declared only by a structured referee verdict, never by
+  keyword matching.
+- **G10 resume:** explicitly out of scope for v1 (failed runs re-run from start).
+- **G1 write behavior:** treated as the first thing to verify once CLIs exist; the
+  adapter applies a patch if a CLI only emits one.
 
 ## Open Questions
 
-- Referee implementation: LLM judge vs. lightweight rule-based (max rounds +
-  agreement-keyword detection)? Affects cost and complexity. (Recommend starting
-  rule-based + optional LLM judge.)
+- Referee implementation detail: even with structured verdicts (G9 decided), start
+  with simple referee logic and add an LLM judge only if needed. (Recommend
+  rule-checked structured verdict first.)
 - First target workflow: full implementation pipeline vs. a debate-only
   "design decision" workflow as the smaller starting point.
 - Whether to also support the official `codex-plugin-cc` MCP path as an alternate
   adapter for the Claude→Codex pair (Claude as orchestrator), in addition to the
   headless-subprocess adapter.
 - Exact headless flags and JSON output options per CLI, pending installed
-  versions.
+  versions — including whether each CLI applies edits or only emits a patch (G1).
 ```
